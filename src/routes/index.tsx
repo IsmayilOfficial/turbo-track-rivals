@@ -21,18 +21,24 @@ function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"ready" | "play" | "over">("ready");
+  const [phase, setPhase] = useState<"ready" | "play" | "paused" | "over">("ready");
   const [final, setFinal] = useState(0);
   const [best, setBest] = useState(0);
 
   useEffect(() => { setBest(Number(localStorage.getItem("racer-best") || 0)); }, []);
 
-  function start() { if (phase === "play") return; st.current = initial(); setPhase("play"); }
+  function start() { if (phase === "play" || phase === "paused") return; restart(); }
+  function restart() { st.current = initial(); keys.current = { l: false, r: false }; setPhase("play"); }
+  function togglePause() {
+    if (phase === "play") { keys.current = { l: false, r: false }; setPhase("paused"); }
+    else if (phase === "paused") setPhase("play");
+  }
 
   useEffect(() => {
     const set = (v: boolean) => (e: KeyboardEvent) => {
       if (["ArrowLeft", "a", "A"].includes(e.key)) keys.current.l = v;
       if (["ArrowRight", "d", "D"].includes(e.key)) keys.current.r = v;
+      if (v && (e.key === "Escape" || e.key === "p" || e.key === "P")) { e.preventDefault(); togglePause(); }
       if (v && (e.key === " " || e.key === "Enter")) { e.preventDefault(); start(); }
     };
     const d = set(true), u = set(false);
@@ -81,13 +87,25 @@ function Game() {
       <h1 className="text-3xl font-black tracking-widest text-[#ffb703]">TURBO LANE</h1>
       <div className="relative w-full max-w-[400px]">
         <canvas ref={ref} width={W} height={H} data-scene-ready className="w-full rounded-lg border-4 border-[#ffb703]" />
-        {phase !== "play" && (
+        {phase === "play" && (
+          <button onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded bg-white/15 px-3 py-1 text-sm font-bold">❚❚</button>
+        )}
+        {phase === "paused" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/70 text-center">
+            <p className="text-2xl font-bold">PAUSED</p>
+            <p className="text-sm text-white/70">Score: {score(st.current)}</p>
+            <button onClick={togglePause} className="w-40 rounded bg-[#ffb703] px-6 py-3 font-bold text-black">Resume</button>
+            <button onClick={restart} className="w-40 rounded border-2 border-[#ffb703] px-6 py-3 font-bold text-[#ffb703]">Restart</button>
+            <p className="text-xs text-white/60">Esc or P to resume</p>
+          </div>
+        )}
+        {(phase === "ready" || phase === "over") && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/70 text-center">
             <p className="text-2xl font-bold">{phase === "over" ? "CRASH!" : "Dodge the traffic"}</p>
             {phase === "over" && <p>Score: {final}</p>}
             <p className="text-sm text-white/70">Best: {best}</p>
             <button onClick={start} className="rounded bg-[#ffb703] px-6 py-3 font-bold text-black">{phase === "over" ? "Race again" : "Start race"}</button>
-            <p className="text-xs text-white/60">← → or A / D to steer</p>
+            <p className="text-xs text-white/60">← → or A / D to steer · Esc / P to pause</p>
           </div>
         )}
       </div>
