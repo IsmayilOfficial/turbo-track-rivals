@@ -5,6 +5,23 @@ export const STEER = 320, BASE_SPEED = 260, SPEED_GAIN = 6, MAX_SPEED = 700;
 
 export type TrackId = "city" | "desert" | "snow";
 export type Difficulty = "easy" | "normal" | "hard";
+export type CarColorId = "yellow" | "red" | "blue" | "green" | "purple" | "white";
+export type CarDesign = "classic" | "stripe" | "flame";
+
+export const CAR_COLORS: Record<CarColorId, { name: string; value: string }> = {
+  yellow: { name: "Yellow", value: "#ffb703" },
+  red: { name: "Red", value: "#e63946" },
+  blue: { name: "Blue", value: "#457b9d" },
+  green: { name: "Green", value: "#2a9d8f" },
+  purple: { name: "Purple", value: "#8338ec" },
+  white: { name: "White", value: "#f1f1e6" },
+};
+
+export const CAR_DESIGNS: Record<CarDesign, { name: string; description: string }> = {
+  classic: { name: "Classic", description: "A clean, single-color finish" },
+  stripe: { name: "Racing Stripe", description: "A bold white center stripe" },
+  flame: { name: "Flame", description: "A fiery decal on the hood" },
+};
 
 export const TRACKS: Record<TrackId, {
   name: string;

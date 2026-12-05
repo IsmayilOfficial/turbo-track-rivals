@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, type LucideIcon } from "lucide-react";
+import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES,
-  initial, step, score, type State, type TrackId, type Difficulty,
+  W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES, CAR_COLORS, CAR_DESIGNS,
+  initial, step, score, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
 } from "../game/racer";
 
 export const Route = createFileRoute("/")({
@@ -24,17 +24,43 @@ export const Route = createFileRoute("/")({
 const TRACK_ICONS: Record<TrackId, LucideIcon> = { city: Building2, desert: Sun, snow: Snowflake };
 const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
+const CAR_COLOR_IDS = Object.keys(CAR_COLORS) as CarColorId[];
+const CAR_DESIGN_IDS = Object.keys(CAR_DESIGNS) as CarDesign[];
 
-function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: string, player = false) {
+function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: string, design: CarDesign = "classic", player = false) {
   c.fillStyle = "#111";
   for (const [dx, dy] of [[-4, 10], [CAR_W - 2, 10], [-4, CAR_H - 26], [CAR_W - 2, CAR_H - 26]] as const) c.fillRect(x + dx, y + dy, 6, 16);
   c.fillStyle = color; c.beginPath(); c.roundRect(x, y, CAR_W, CAR_H, 10); c.fill();
+  if (design === "stripe") { c.fillStyle = "#fff"; c.fillRect(x + CAR_W / 2 - 3, y, 6, CAR_H); }
+  if (design === "flame") {
+    const hoodY = player ? y + 2 : y + CAR_H - 2;
+    const direction = player ? 1 : -1;
+    c.fillStyle = "#e63946"; c.beginPath();
+    c.moveTo(x + 7, hoodY); c.lineTo(x + 12, hoodY + direction * 13); c.lineTo(x + 17, hoodY + direction * 7);
+    c.lineTo(x + 22, hoodY + direction * 16); c.lineTo(x + 27, hoodY + direction * 7);
+    c.lineTo(x + 32, hoodY + direction * 13); c.lineTo(x + 37, hoodY); c.closePath(); c.fill();
+    c.fillStyle = "#fde047"; c.beginPath();
+    c.moveTo(x + 13, hoodY); c.lineTo(x + 18, hoodY + direction * 8); c.lineTo(x + 22, hoodY + direction * 11);
+    c.lineTo(x + 26, hoodY + direction * 8); c.lineTo(x + 31, hoodY); c.closePath(); c.fill();
+  }
   c.fillStyle = "rgba(20,30,50,.85)";
   c.fillRect(x + 7, y + (player ? 16 : 46), CAR_W - 14, 14); c.fillRect(x + 7, y + (player ? 52 : 14), CAR_W - 14, 10);
-  if (player) { c.fillStyle = "#fff"; c.fillRect(x + CAR_W / 2 - 3, y, 6, CAR_H); }
 }
 
-function drawScene(c: CanvasRenderingContext2D, s: State, trackId: TrackId) {
+function CarPreview({ color, design }: { color: CarColorId; design: CarDesign }) {
+  const previewRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = previewRef.current?.getContext("2d");
+    if (!c) return;
+    c.clearRect(0, 0, 144, 144);
+    c.save(); c.scale(1.6, 1.6);
+    drawCar(c, 23, 7, CAR_COLORS[color].value, design, true);
+    c.restore();
+  }, [color, design]);
+  return <canvas ref={previewRef} width={144} height={144} role="img" aria-label={`${CAR_COLORS[color].name} ${CAR_DESIGNS[design].name} car preview`} className="h-36 w-36 rounded-lg bg-game-foreground/5" />;
+}
+
+function drawScene(c: CanvasRenderingContext2D, s: State, trackId: TrackId, carColor: CarColorId, carDesign: CarDesign) {
   const track = TRACKS[trackId];
   c.fillStyle = track.ground; c.fillRect(0, 0, W, H);
   for (let y = -80 + s.scroll; y < H; y += 80) {
@@ -63,7 +89,7 @@ function drawScene(c: CanvasRenderingContext2D, s: State, trackId: TrackId) {
   c.fillStyle = track.lane;
   for (let i = 1; i < 3; i++) for (let y = -80 + s.scroll; y < H; y += 80) c.fillRect(ROAD_X + (ROAD_W / 3) * i - 3, y, 6, 44);
   s.enemies.forEach((e) => drawCar(c, e.x, e.y, e.color));
-  drawCar(c, s.x, PLAYER_Y, "#ffb703", true);
+  drawCar(c, s.x, PLAYER_Y, CAR_COLORS[carColor].value, carDesign, true);
   c.fillStyle = "rgba(0,0,0,.65)"; c.fillRect(0, 0, W, 40); c.fillRect(0, H - 24, W, 24);
   c.fillStyle = "#fff"; c.font = "bold 16px monospace";
   c.fillText(`SCORE ${score(s)}`, 12, 26); c.fillText(`${Math.round(s.speed / 3)} km/h`, W - 110, 26);
@@ -87,18 +113,21 @@ function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"select" | "play" | "paused" | "over">("select");
+  const [phase, setPhase] = useState<"select" | "garage" | "play" | "paused" | "over">("select");
   const [trackId, setTrackId] = useState<TrackId>("city");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [carColor, setCarColor] = useState<CarColorId>("yellow");
+  const [carDesign, setCarDesign] = useState<CarDesign>("classic");
   const [final, setFinal] = useState(0);
   const [best, setBest] = useState(0);
 
   useEffect(() => { setBest(Number(localStorage.getItem("racer-best") || 0)); }, []);
 
-  function start() { if (phase === "play" || phase === "paused") return; restart(); }
+  function start() { if (phase === "play" || phase === "paused" || phase === "garage") return; restart(); }
   function restart() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setPhase("play"); }
   function openMenu() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setFinal(0); setPhase("select"); }
   function selectDifficulty(id: Difficulty) { setDifficulty(id); if (phase === "select") st.current = initial(id); }
+  function openGarage() { keys.current = { l: false, r: false }; setPhase("garage"); }
   function togglePause() {
     if (phase === "play") { keys.current = { l: false, r: false }; setPhase("paused"); }
     else if (phase === "paused") setPhase("play");
@@ -130,12 +159,12 @@ function Game() {
         }
       }
       const c = ref.current?.getContext("2d");
-      if (c) drawScene(c, s, trackId);
+      if (c) drawScene(c, s, trackId, carColor, carDesign);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [phase, trackId]);
+  }, [phase, trackId, carColor, carDesign]);
 
   const hold = (k: "l" | "r", v: boolean) => () => { keys.current[k] = v; };
 
@@ -193,11 +222,62 @@ function Game() {
                 </div>
                 <p className="mt-2 text-center text-[11px] text-game-muted">{DIFFICULTIES[difficulty].description}</p>
               </fieldset>
-              <button onClick={start} className="flex items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
+              <div className="flex gap-2">
+                <button onClick={start} className="flex flex-1 items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
+                <button onClick={openGarage} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-3 font-bold text-game-accent"><CarFront className="size-4" />Garage</button>
+              </div>
               <div className="text-center text-xs text-game-muted">
-                <p>Best score: {best}</p>
+                <p>{CAR_COLORS[carColor].name} · {CAR_DESIGNS[carDesign].name} · Best {best}</p>
                 <p className="mt-1">← → or A / D to steer · Esc / P to pause</p>
               </div>
+            </div>
+          </div>
+        )}
+        {phase === "garage" && (
+          <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
+            <div className="flex min-h-full flex-col justify-center gap-4">
+              <div className="text-center">
+                <p className="text-xs font-bold tracking-[0.25em] text-game-accent">TURBO GARAGE</p>
+                <h2 className="mt-1 text-2xl font-bold">Build your car</h2>
+              </div>
+              <div className="flex justify-center"><CarPreview color={carColor} design={carDesign} /></div>
+              <fieldset>
+                <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-game-muted">Paint color</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {CAR_COLOR_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={`${CAR_COLORS[id].name} paint`}
+                      aria-pressed={carColor === id}
+                      onClick={() => setCarColor(id)}
+                      className={`flex items-center justify-center gap-2 rounded border-2 px-2 py-2 text-xs font-bold ${carColor === id ? "border-game-accent bg-game-accent/10" : "border-game-foreground/15 bg-game-foreground/5"}`}
+                    >
+                      <span aria-hidden="true" className="size-5 rounded-full border border-game-foreground/20" style={{ backgroundColor: CAR_COLORS[id].value }} />
+                      {CAR_COLORS[id].name}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-game-muted">Design</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {CAR_DESIGN_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={carDesign === id}
+                      onClick={() => setCarDesign(id)}
+                      className={`rounded border-2 px-2 py-2 text-xs font-bold ${carDesign === id ? "border-game-accent bg-game-accent text-game-accent-foreground" : "border-game-foreground/15 bg-game-foreground/5"}`}
+                    >
+                      {CAR_DESIGNS[id].name}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-[11px] text-game-muted">{CAR_DESIGNS[carDesign].description}</p>
+              </fieldset>
+              <button onClick={() => setPhase("select")} className="flex items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Check className="size-4" />Done</button>
+              <p className="text-center text-xs text-game-muted">Your car is ready for the next race.</p>
             </div>
           </div>
         )}
