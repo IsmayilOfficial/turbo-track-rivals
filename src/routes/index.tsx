@@ -1,12 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Building2, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, initial, step, score, type State } from "../game/racer";
+import {
+  W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES,
+  initial, step, score, type State, type TrackId, type Difficulty,
+} from "../game/racer";
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Turbo Lane — 2D Car Racing" }, { name: "description", content: "Dodge traffic in a fast 2D car racing game." }] }),
+  head: () => ({
+    meta: [
+      { title: "Turbo Lane — 2D Car Racing" },
+      { name: "description", content: "Choose a themed track and difficulty, then dodge traffic in a fast 2D car racing game." },
+      { property: "og:title", content: "Turbo Lane — 2D Car Racing" },
+      { property: "og:description", content: "Race through City Night, Desert Sunset, and Snow Alpine in Turbo Lane." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Game,
 });
+
+const TRACK_ICONS: Record<TrackId, LucideIcon> = { city: Building2, desert: Sun, snow: Snowflake };
+const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
+const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 
 function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: string, player = false) {
   c.fillStyle = "#111";
@@ -17,18 +34,71 @@ function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: strin
   if (player) { c.fillStyle = "#fff"; c.fillRect(x + CAR_W / 2 - 3, y, 6, CAR_H); }
 }
 
+function drawScene(c: CanvasRenderingContext2D, s: State, trackId: TrackId) {
+  const track = TRACKS[trackId];
+  c.fillStyle = track.ground; c.fillRect(0, 0, W, H);
+  for (let y = -80 + s.scroll; y < H; y += 80) {
+    c.fillStyle = track.groundDetail;
+    c.fillRect(0, y, ROAD_X, 40); c.fillRect(ROAD_X + ROAD_W, y + 40, ROAD_X, 40);
+    if (trackId === "city") {
+      c.fillStyle = track.lane;
+      c.fillRect(10, y + 8, 5, 8); c.fillRect(26, y + 22, 5, 8);
+      c.fillRect(W - 15, y + 48, 5, 8); c.fillRect(W - 31, y + 62, 5, 8);
+    } else if (trackId === "desert") {
+      c.fillStyle = "#556b2f";
+      c.fillRect(20, y + 10, 5, 20); c.fillRect(15, y + 15, 15, 5);
+      c.fillRect(W - 25, y + 52, 5, 20); c.fillRect(W - 30, y + 57, 15, 5);
+    } else {
+      c.fillStyle = "#315c55";
+      c.beginPath(); c.moveTo(24, y + 6); c.lineTo(10, y + 32); c.lineTo(38, y + 32); c.fill();
+      c.beginPath(); c.moveTo(W - 24, y + 46); c.lineTo(W - 38, y + 72); c.lineTo(W - 10, y + 72); c.fill();
+    }
+  }
+  c.fillStyle = track.road; c.fillRect(ROAD_X, 0, ROAD_W, H);
+  let n = 0;
+  for (let y = -80 + s.scroll; y < H; y += 40, n++) {
+    c.fillStyle = n % 2 ? track.shoulderA : track.shoulderB;
+    c.fillRect(ROAD_X - 8, y, 8, 40); c.fillRect(ROAD_X + ROAD_W, y, 8, 40);
+  }
+  c.fillStyle = track.lane;
+  for (let i = 1; i < 3; i++) for (let y = -80 + s.scroll; y < H; y += 80) c.fillRect(ROAD_X + (ROAD_W / 3) * i - 3, y, 6, 44);
+  s.enemies.forEach((e) => drawCar(c, e.x, e.y, e.color));
+  drawCar(c, s.x, PLAYER_Y, "#ffb703", true);
+  c.fillStyle = "rgba(0,0,0,.65)"; c.fillRect(0, 0, W, 40); c.fillRect(0, H - 24, W, 24);
+  c.fillStyle = "#fff"; c.font = "bold 16px monospace";
+  c.fillText(`SCORE ${score(s)}`, 12, 26); c.fillText(`${Math.round(s.speed / 3)} km/h`, W - 110, 26);
+  c.font = "bold 11px monospace";
+  c.fillText(`${track.name.toUpperCase()} · ${DIFFICULTIES[s.difficulty].label.toUpperCase()}`, 12, H - 8);
+}
+
+function TrackSwatch({ trackId }: { trackId: TrackId }) {
+  const track = TRACKS[trackId];
+  return (
+    <span aria-hidden="true" className="relative h-12 w-16 shrink-0 overflow-hidden rounded" style={{ backgroundColor: track.ground }}>
+      <span className="absolute inset-y-0 left-1/2 w-8 -translate-x-1/2" style={{ backgroundColor: track.road }} />
+      <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2" style={{ background: `repeating-linear-gradient(to bottom, ${track.lane} 0 6px, transparent 6px 11px)` }} />
+      <span className="absolute inset-y-0 left-4 w-1" style={{ backgroundColor: track.shoulderA }} />
+      <span className="absolute inset-y-0 right-4 w-1" style={{ backgroundColor: track.shoulderB }} />
+    </span>
+  );
+}
+
 function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"ready" | "play" | "paused" | "over">("ready");
+  const [phase, setPhase] = useState<"select" | "play" | "paused" | "over">("select");
+  const [trackId, setTrackId] = useState<TrackId>("city");
+  const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [final, setFinal] = useState(0);
   const [best, setBest] = useState(0);
 
   useEffect(() => { setBest(Number(localStorage.getItem("racer-best") || 0)); }, []);
 
   function start() { if (phase === "play" || phase === "paused") return; restart(); }
-  function restart() { st.current = initial(); keys.current = { l: false, r: false }; setPhase("play"); }
+  function restart() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setPhase("play"); }
+  function openMenu() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setFinal(0); setPhase("select"); }
+  function selectDifficulty(id: Difficulty) { setDifficulty(id); if (phase === "select") st.current = initial(id); }
   function togglePause() {
     if (phase === "play") { keys.current = { l: false, r: false }; setPhase("paused"); }
     else if (phase === "paused") setPhase("play");
@@ -60,58 +130,102 @@ function Game() {
         }
       }
       const c = ref.current?.getContext("2d");
-      if (c) {
-        c.fillStyle = "#3a7d44"; c.fillRect(0, 0, W, H);
-        for (let y = -80 + s.scroll; y < H; y += 80) { c.fillStyle = "#2f6b39"; c.fillRect(0, y, ROAD_X, 40); c.fillRect(ROAD_X + ROAD_W, y + 40, ROAD_X, 40); }
-        c.fillStyle = "#3b3b40"; c.fillRect(ROAD_X, 0, ROAD_W, H);
-        let n = 0;
-        for (let y = -80 + s.scroll; y < H; y += 40, n++) { c.fillStyle = n % 2 ? "#d62828" : "#fff"; c.fillRect(ROAD_X - 8, y, 8, 40); c.fillRect(ROAD_X + ROAD_W, y, 8, 40); }
-        c.fillStyle = "#f1f1e6";
-        for (let i = 1; i < 3; i++) for (let y = -80 + s.scroll; y < H; y += 80) c.fillRect(ROAD_X + (ROAD_W / 3) * i - 3, y, 6, 44);
-        s.enemies.forEach((e) => drawCar(c, e.x, e.y, e.color));
-        drawCar(c, s.x, PLAYER_Y, "#ffb703", true);
-        c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(0, 0, W, 40);
-        c.fillStyle = "#fff"; c.font = "bold 16px monospace";
-        c.fillText(`SCORE ${score(s)}`, 12, 26); c.fillText(`${Math.round(s.speed / 3)} km/h`, W - 110, 26);
-      }
+      if (c) drawScene(c, s, trackId);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [phase]);
+  }, [phase, trackId]);
 
   const hold = (k: "l" | "r", v: boolean) => () => { keys.current[k] = v; };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#14161c] p-4 font-mono text-white">
-      <h1 className="text-3xl font-black tracking-widest text-[#ffb703]">TURBO LANE</h1>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-game-background p-4 font-mono text-game-foreground">
+      <h1 className="text-3xl font-black tracking-widest text-game-accent">TURBO LANE</h1>
       <div className="relative w-full max-w-[400px]">
-        <canvas ref={ref} width={W} height={H} data-scene-ready className="w-full rounded-lg border-4 border-[#ffb703]" />
+        <canvas ref={ref} width={W} height={H} data-scene-ready className="w-full rounded-lg border-4 border-game-accent" />
         {phase === "play" && (
-          <button onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded bg-white/15 px-3 py-1 text-sm font-bold">❚❚</button>
+          <button onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded bg-game-foreground/15 px-3 py-1 text-sm font-bold"><Pause className="size-4" /></button>
         )}
-        {phase === "paused" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/70 text-center">
-            <p className="text-2xl font-bold">PAUSED</p>
-            <p className="text-sm text-white/70">Score: {score(st.current)}</p>
-            <button onClick={togglePause} className="w-40 rounded bg-[#ffb703] px-6 py-3 font-bold text-black">Resume</button>
-            <button onClick={restart} className="w-40 rounded border-2 border-[#ffb703] px-6 py-3 font-bold text-[#ffb703]">Restart</button>
-            <p className="text-xs text-white/60">Esc or P to resume</p>
+        {phase === "select" && (
+          <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
+            <div className="flex min-h-full flex-col justify-center gap-4">
+              <div className="text-center">
+                <p className="text-xs font-bold tracking-[0.25em] text-game-accent">RACE SETUP</p>
+                <h2 className="mt-1 text-2xl font-bold">Choose your track</h2>
+              </div>
+              <div role="group" aria-label="Track" className="grid gap-2">
+                {TRACK_IDS.map((id) => {
+                  const Icon = TRACK_ICONS[id];
+                  const selected = trackId === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setTrackId(id)}
+                      className={`flex items-center gap-3 rounded-lg border-2 p-2 text-left ${selected ? "border-game-accent bg-game-accent/10" : "border-game-foreground/15 bg-game-foreground/5"}`}
+                    >
+                      <TrackSwatch trackId={id} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold">{TRACKS[id].name}</span>
+                        <span className="block text-[11px] text-game-muted">{TRACKS[id].description}</span>
+                      </span>
+                      <Icon className={`size-5 shrink-0 ${selected ? "text-game-accent" : "text-game-muted"}`} />
+                    </button>
+                  );
+                })}
+              </div>
+              <fieldset>
+                <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-game-muted">Difficulty</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {DIFFICULTY_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={difficulty === id}
+                      onClick={() => selectDifficulty(id)}
+                      className={`rounded border-2 px-2 py-2 text-sm font-bold ${difficulty === id ? "border-game-accent bg-game-accent text-game-accent-foreground" : "border-game-foreground/15 bg-game-foreground/5"}`}
+                    >
+                      {DIFFICULTIES[id].label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-center text-[11px] text-game-muted">{DIFFICULTIES[difficulty].description}</p>
+              </fieldset>
+              <button onClick={start} className="flex items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
+              <div className="text-center text-xs text-game-muted">
+                <p>Best score: {best}</p>
+                <p className="mt-1">← → or A / D to steer · Esc / P to pause</p>
+              </div>
+            </div>
           </div>
         )}
-        {(phase === "ready" || phase === "over") && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-black/70 text-center">
-            <p className="text-2xl font-bold">{phase === "over" ? "CRASH!" : "Dodge the traffic"}</p>
-            {phase === "over" && <p>Score: {final}</p>}
-            <p className="text-sm text-white/70">Best: {best}</p>
-            <button onClick={start} className="rounded bg-[#ffb703] px-6 py-3 font-bold text-black">{phase === "over" ? "Race again" : "Start race"}</button>
-            <p className="text-xs text-white/60">← → or A / D to steer · Esc / P to pause</p>
+        {phase === "paused" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-game-background/85 p-6 text-center">
+            <p className="text-2xl font-bold">PAUSED</p>
+            <p className="text-sm text-game-muted">{TRACKS[trackId].name} · {DIFFICULTIES[difficulty].label}</p>
+            <p className="text-sm text-game-muted">Score: {score(st.current)}</p>
+            <button onClick={togglePause} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Resume</button>
+            <button onClick={restart} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><RotateCcw className="size-4" />Restart</button>
+            <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded bg-game-foreground/10 px-6 py-3 text-sm font-bold"><MapIcon className="size-4" />Change track</button>
+            <p className="text-xs text-game-muted">Esc or P to resume</p>
+          </div>
+        )}
+        {phase === "over" && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-game-background/85 p-6 text-center">
+            <p className="text-2xl font-bold">CRASH!</p>
+            <p className="text-sm text-game-muted">{TRACKS[trackId].name} · {DIFFICULTIES[difficulty].label}</p>
+            <p>Score: {final}</p>
+            <p className="text-sm text-game-muted">Best: {best}</p>
+            <button onClick={start} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><RotateCcw className="size-4" />Race again</button>
+            <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><MapIcon className="size-4" />Change track</button>
           </div>
         )}
       </div>
       <div className="flex w-full max-w-[400px] gap-3 md:hidden">
         {(["l", "r"] as const).map((k) => (
-          <button key={k} onPointerDown={hold(k, true)} onPointerUp={hold(k, false)} onPointerLeave={hold(k, false)} className="flex-1 touch-none select-none rounded bg-white/10 py-5 text-2xl">{k === "l" ? "◀" : "▶"}</button>
+          <button key={k} aria-label={k === "l" ? "Steer left" : "Steer right"} onPointerDown={hold(k, true)} onPointerUp={hold(k, false)} onPointerLeave={hold(k, false)} onPointerCancel={hold(k, false)} className="flex-1 touch-none select-none rounded bg-game-foreground/10 py-5 text-2xl">{k === "l" ? "◀" : "▶"}</button>
         ))}
       </div>
     </main>
