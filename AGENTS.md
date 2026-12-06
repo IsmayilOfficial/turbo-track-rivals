@@ -31,3 +31,6 @@ use the editor.
 
 ## Game
 - Game rules live in src/game/racer.ts (pure TS, no React) and are drawn on a canvas in src/routes/index.tsx; keeps logic testable.
+
+## Documentation media
+- Keep README screenshots and recordings as hosted asset pointers in docs/media, and use absolute asset links in README.md so repository viewers can open them without bundling binary media.
