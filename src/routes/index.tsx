@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, Trophy, type LucideIcon } from "lucide-react";
+import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sparkles, Sun, Trophy, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES, CAR_COLORS, CAR_DESIGNS,
   initial, step, score, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
 } from "../game/racer";
+import { RunCoach } from "../components/RunCoach";
 import { bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
 
 export const Route = createFileRoute("/")({
@@ -115,7 +116,7 @@ function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"select" | "garage" | "leaderboard" | "play" | "paused" | "over">("select");
+  const [phase, setPhase] = useState<"select" | "garage" | "leaderboard" | "play" | "paused" | "over" | "coach">("select");
   const [trackId, setTrackId] = useState<TrackId>("city");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [carColor, setCarColor] = useState<CarColorId>("yellow");
@@ -348,8 +349,10 @@ function Game() {
             <button onClick={start} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><RotateCcw className="size-4" />Race again</button>
             <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><MapIcon className="size-4" />Change track</button>
             <button onClick={openLeaderboard} className="flex w-44 items-center justify-center gap-2 rounded bg-game-foreground/10 px-6 py-3 text-sm font-bold"><Trophy className="size-4" />Leaderboard</button>
+            <button onClick={() => setPhase("coach")} className="flex w-44 items-center justify-center gap-2 rounded bg-game-foreground/10 px-6 py-3 text-sm font-bold"><Sparkles className="size-4" />AI driving tips</button>
           </div>
         )}
+        {phase === "coach" && <RunCoach track={trackId} difficulty={difficulty} score={final} trackBest={bestFor(leaderboard, trackId, difficulty)} onBack={() => setPhase("over")} />}
       </div>
       <div className="flex w-full max-w-[400px] gap-3 md:hidden">
         {(["l", "r"] as const).map((k) => (
