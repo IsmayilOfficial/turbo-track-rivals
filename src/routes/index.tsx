@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, type LucideIcon } from "lucide-react";
+import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sun, Trophy, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES, CAR_COLORS, CAR_DESIGNS,
   initial, step, score, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
 } from "../game/racer";
+import { bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -26,6 +27,7 @@ const TRACK_IDS = Object.keys(TRACKS) as TrackId[];
 const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 const CAR_COLOR_IDS = Object.keys(CAR_COLORS) as CarColorId[];
 const CAR_DESIGN_IDS = Object.keys(CAR_DESIGNS) as CarDesign[];
+const LEADERBOARD_STORAGE_KEY = "racer-leaderboard";
 
 function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: string, design: CarDesign = "classic", player = false) {
   c.fillStyle = "#111";
@@ -113,21 +115,26 @@ function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"select" | "garage" | "play" | "paused" | "over">("select");
+  const [phase, setPhase] = useState<"select" | "garage" | "leaderboard" | "play" | "paused" | "over">("select");
   const [trackId, setTrackId] = useState<TrackId>("city");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [carColor, setCarColor] = useState<CarColorId>("yellow");
   const [carDesign, setCarDesign] = useState<CarDesign>("classic");
   const [final, setFinal] = useState(0);
   const [best, setBest] = useState(0);
+  const [leaderboard, setLeaderboard] = useState<Leaderboard>({});
 
-  useEffect(() => { setBest(Number(localStorage.getItem("racer-best") || 0)); }, []);
+  useEffect(() => {
+    setBest(Number(localStorage.getItem("racer-best") || 0));
+    setLeaderboard(parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY)));
+  }, []);
 
-  function start() { if (phase === "play" || phase === "paused" || phase === "garage") return; restart(); }
+  function start() { if (phase === "play" || phase === "paused" || phase === "garage" || phase === "leaderboard") return; restart(); }
   function restart() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setPhase("play"); }
   function openMenu() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setFinal(0); setPhase("select"); }
   function selectDifficulty(id: Difficulty) { setDifficulty(id); if (phase === "select") st.current = initial(id); }
   function openGarage() { keys.current = { l: false, r: false }; setPhase("garage"); }
+  function openLeaderboard() { keys.current = { l: false, r: false }; setPhase("leaderboard"); }
   function togglePause() {
     if (phase === "play") { keys.current = { l: false, r: false }; setPhase("paused"); }
     else if (phase === "paused") setPhase("play");
@@ -156,6 +163,9 @@ function Game() {
           const sc = score(s); setFinal(sc); setPhase("over");
           const b = Math.max(sc, Number(localStorage.getItem("racer-best") || 0));
           localStorage.setItem("racer-best", String(b)); setBest(b);
+          const saved = parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY));
+          const updated = recordScore(saved, trackId, s.difficulty, sc);
+          localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(updated)); setLeaderboard(updated);
         }
       }
       const c = ref.current?.getContext("2d");
@@ -222,14 +232,50 @@ function Game() {
                 </div>
                 <p className="mt-2 text-center text-[11px] text-game-muted">{DIFFICULTIES[difficulty].description}</p>
               </fieldset>
-              <div className="flex gap-2">
-                <button onClick={start} className="flex flex-1 items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
-                <button onClick={openGarage} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-3 font-bold text-game-accent"><CarFront className="size-4" />Garage</button>
+              <button onClick={start} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={openGarage} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-3 py-2 text-sm font-bold text-game-accent"><CarFront className="size-4" />Garage</button>
+                <button onClick={openLeaderboard} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-3 py-2 text-sm font-bold text-game-accent"><Trophy className="size-4" />Leaderboard</button>
               </div>
               <div className="text-center text-xs text-game-muted">
                 <p>{CAR_COLORS[carColor].name} · {CAR_DESIGNS[carDesign].name} · Best {best}</p>
                 <p className="mt-1">← → or A / D to steer · Esc / P to pause</p>
               </div>
+            </div>
+          </div>
+        )}
+        {phase === "leaderboard" && (
+          <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
+            <div className="flex min-h-full flex-col justify-center gap-5">
+              <div className="text-center">
+                <Trophy className="mx-auto mb-2 size-7 text-game-accent" />
+                <p className="text-xs font-bold tracking-[0.25em] text-game-accent">LOCAL RECORDS</p>
+                <h2 className="mt-1 text-2xl font-bold">Leaderboard</h2>
+                <p className="mt-1 text-xs text-game-muted">Your best run for every setup</p>
+              </div>
+              <table className="w-full border-collapse text-center text-xs">
+                <caption className="sr-only">Best scores by track and difficulty</caption>
+                <thead>
+                  <tr className="text-game-muted">
+                    <th scope="col" className="p-2 text-left">Track</th>
+                    {DIFFICULTY_IDS.map((id) => <th scope="col" key={id} className="p-2">{DIFFICULTIES[id].label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {TRACK_IDS.map((id) => (
+                    <tr key={id} className="border-t border-game-foreground/15">
+                      <th scope="row" className="p-3 text-left font-bold">{TRACKS[id].name}</th>
+                      {DIFFICULTY_IDS.map((difficultyId) => {
+                        const savedScore = leaderboard[scoreKey(id, difficultyId)];
+                        return <td key={difficultyId} className={`p-3 font-bold ${id === trackId && difficultyId === difficulty ? "text-game-accent" : ""}`}>{savedScore ?? "—"}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-center text-xs text-game-muted">Overall best: {best}</p>
+              <button onClick={openMenu} className="flex items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Check className="size-4" />Back to setup</button>
+              <p className="text-center text-[11px] text-game-muted">Scores are saved only in this browser.</p>
             </div>
           </div>
         )}
@@ -297,9 +343,11 @@ function Game() {
             <p className="text-2xl font-bold">CRASH!</p>
             <p className="text-sm text-game-muted">{TRACKS[trackId].name} · {DIFFICULTIES[difficulty].label}</p>
             <p>Score: {final}</p>
-            <p className="text-sm text-game-muted">Best: {best}</p>
+            <p className="text-sm text-game-muted">Track best: {bestFor(leaderboard, trackId, difficulty)}</p>
+            <p className="text-sm text-game-muted">Overall best: {best}</p>
             <button onClick={start} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><RotateCcw className="size-4" />Race again</button>
             <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><MapIcon className="size-4" />Change track</button>
+            <button onClick={openLeaderboard} className="flex w-44 items-center justify-center gap-2 rounded bg-game-foreground/10 px-6 py-3 text-sm font-bold"><Trophy className="size-4" />Leaderboard</button>
           </div>
         )}
       </div>
