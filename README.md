@@ -19,7 +19,9 @@ Choose your road, customize your car, and see how far you can drive without cras
 - [Project structure](#project-structure)
 - [Scores and storage](#scores-and-storage)
 - [Creator](#creator)
-- [Credits and contributions](#credits-and-contributions)
+- [Credits](#credits)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Screenshots
 
@@ -233,13 +235,54 @@ From **2021 to 2025**, Ismayil worked as an **IT Specialist at Efir-az MMC**, su
 | [Mini BI](https://github.com/IsmayilOfficial/FMdataA) | Lightweight data analysis and interactive dashboards for CSV/Excel data. |
 | [isiSec](https://github.com/IsmayilOfficial/isi_sec) | A Windows security suite combining a Rust service with an Electron and React interface. |
 
-## Credits and contributions
+## Credits
 
 - **Creator and project direction:** Ismayil Tahmazov.
 - **AI-assisted development platform:** [Lovable](https://lovable.dev).
 - **Game graphics:** roads, scenery, and cars drawn programmatically with Canvas 2D.
 - **Documentation media:** actual captures of the playable game using Playwright, with video conversion using FFmpeg.
 
-Continue development in the [Lovable project editor](https://lovable.dev/projects/e054881b-c1e8-574f-94a2-62f8604c2222), or work from a local source copy. When reporting a problem, include the browser/device, selected track and difficulty, steps to reproduce, and a screenshot when possible. Never include private credentials.
+## Contributing
 
-**License:** no project license file is currently included. Do not assume an open-source license or redistribution permission; contact the creator for clarification. Third-party dependencies retain their own licenses.
+Turbo Lane is a small personal project, and help is welcome in any of the forms below. You can keep developing in the [Lovable project editor](https://lovable.dev/projects/e054881b-c1e8-574f-94a2-62f8604c2222) or work from a local source copy.
+
+### Report a problem
+
+Open an issue that includes:
+
+1. Browser and device, including mobile.
+2. Selected track and difficulty.
+3. Steps to reproduce, starting from the setup screen.
+4. A screenshot or short recording when possible.
+
+Never include passwords, tokens, or other private credentials in an issue.
+
+### Suggest an improvement
+
+Describe the behaviour you want and why it makes the game better. Changes to difficulty, scoring, or traffic are discussed before they are built.
+
+### Send a code change
+
+1. Fork the repository and create a branch for one idea at a time.
+2. Run `bun install`, then `bun run dev`, to play the game locally.
+3. Keep game rules in `src/game/racer.ts` and leaderboard rules in `src/game/leaderboard.ts` free of React and browser APIs so they stay testable.
+4. Add or update a Vitest test for any rule you change.
+5. Check your work with `bun run test`, `bun run lint`, and `bun run format`.
+6. Open a pull request that states the problem solved and the visible result.
+
+Small, focused pull requests are reviewed fastest.
+
+## License
+
+**All rights reserved.** No project license file is included, so this repository grants no reuse, modification, or redistribution permission by default.
+
+| You want to | Allowed? |
+| --- | --- |
+| Play the game in the preview | Yes |
+| Read and study the source for personal learning | Yes |
+| Copy, modify, redistribute, or sell the code or artwork | No, not without written permission from the creator |
+| Use the name "Turbo Lane" or its artwork in your own project | No, not without written permission from the creator |
+
+Third-party dependencies and tools keep the licenses they ship with, which this section does not change.
+
+To request permission or ask about a different license, contact [Ismayil Tahmazov](mailto:tahmazov.ismayil@gmail.com). If a license file is added later, that file and this section are the source of truth.
