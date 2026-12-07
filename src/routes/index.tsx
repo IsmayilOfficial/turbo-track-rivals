@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, Snowflake, Sparkles, Sun, Trophy, type LucideIcon } from "lucide-react";
+import { Building2, CarFront, Check, Map as MapIcon, Pause, Play, RotateCcw, PenTool, Snowflake, Sparkles, Sun, Trophy, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   W, H, ROAD_X, ROAD_W, CAR_W, CAR_H, PLAYER_Y, TRACKS, DIFFICULTIES, CAR_COLORS, CAR_DESIGNS,
-  initial, step, score, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
+  initial, step, score, parseLayout, DEFAULT_LAYOUT, type CustomLayout, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
 } from "../game/racer";
+import { TrackEditor } from "../components/TrackEditor";
 import { RunCoach } from "../components/RunCoach";
 import { bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
 
@@ -29,6 +30,7 @@ const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 const CAR_COLOR_IDS = Object.keys(CAR_COLORS) as CarColorId[];
 const CAR_DESIGN_IDS = Object.keys(CAR_DESIGNS) as CarDesign[];
 const LEADERBOARD_STORAGE_KEY = "racer-leaderboard";
+const LAYOUT_STORAGE_KEY = "racer-custom-track";
 
 function drawCar(c: CanvasRenderingContext2D, x: number, y: number, color: string, design: CarDesign = "classic", player = false) {
   c.fillStyle = "#111";
@@ -90,14 +92,20 @@ function drawScene(c: CanvasRenderingContext2D, s: State, trackId: TrackId, carC
     c.fillRect(ROAD_X - 8, y, 8, 40); c.fillRect(ROAD_X + ROAD_W, y, 8, 40);
   }
   c.fillStyle = track.lane;
-  for (let i = 1; i < 3; i++) for (let y = -80 + s.scroll; y < H; y += 80) c.fillRect(ROAD_X + (ROAD_W / 3) * i - 3, y, 6, 44);
-  s.enemies.forEach((e) => drawCar(c, e.x, e.y, e.color));
+  for (let i = 1; i < s.lanes; i++) for (let y = -80 + s.scroll; y < H; y += 80) c.fillRect(ROAD_X + (ROAD_W / s.lanes) * i - 3, y, 6, 44);
+  s.enemies.forEach((e) => {
+    if (e.kind !== "cone") { drawCar(c, e.x, e.y, e.color); return; }
+    const cx = e.x + CAR_W / 2, by = e.y + CAR_H - 10;
+    c.fillStyle = "#f97316"; c.beginPath(); c.moveTo(cx, by - 46); c.lineTo(cx - 18, by); c.lineTo(cx + 18, by); c.fill();
+    c.fillStyle = "#fff"; c.fillRect(cx - 10, by - 24, 20, 6);
+    c.fillStyle = "#7c2d12"; c.fillRect(cx - 22, by, 44, 6);
+  });
   drawCar(c, s.x, PLAYER_Y, CAR_COLORS[carColor].value, carDesign, true);
   c.fillStyle = "rgba(0,0,0,.65)"; c.fillRect(0, 0, W, 40); c.fillRect(0, H - 24, W, 24);
   c.fillStyle = "#fff"; c.font = "bold 16px monospace";
   c.fillText(`SCORE ${score(s)}`, 12, 26); c.fillText(`${Math.round(s.speed / 3)} km/h`, W - 110, 26);
   c.font = "bold 11px monospace";
-  c.fillText(`${track.name.toUpperCase()} · ${DIFFICULTIES[s.difficulty].label.toUpperCase()}`, 12, H - 8);
+  c.fillText(`${(s.layout?.name ?? track.name).toUpperCase()} · ${DIFFICULTIES[s.difficulty].label.toUpperCase()}`, 12, H - 8);
 }
 
 function TrackSwatch({ trackId }: { trackId: TrackId }) {
@@ -116,7 +124,7 @@ function Game() {
   const ref = useRef<HTMLCanvasElement>(null);
   const st = useRef<State>(initial());
   const keys = useRef({ l: false, r: false });
-  const [phase, setPhase] = useState<"select" | "garage" | "leaderboard" | "play" | "paused" | "over" | "coach">("select");
+  const [phase, setPhase] = useState<"select" | "garage" | "leaderboard" | "play" | "paused" | "over" | "coach" | "editor">("select");
   const [trackId, setTrackId] = useState<TrackId>("city");
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
   const [carColor, setCarColor] = useState<CarColorId>("yellow");
@@ -124,14 +132,23 @@ function Game() {
   const [final, setFinal] = useState(0);
   const [best, setBest] = useState(0);
   const [leaderboard, setLeaderboard] = useState<Leaderboard>({});
+  const [layout, setLayout] = useState<CustomLayout | null>(null);
+  const [useCustom, setUseCustom] = useState(false);
+  const drawTrack: TrackId = useCustom && layout ? layout.theme : trackId;
+  const trackName = useCustom && layout ? layout.name : TRACKS[trackId].name;
 
   useEffect(() => {
     setBest(Number(localStorage.getItem("racer-best") || 0));
     setLeaderboard(parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY)));
+    setLayout(parseLayout(localStorage.getItem(LAYOUT_STORAGE_KEY)));
   }, []);
+  function saveLayout(l: CustomLayout) {
+    localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(l)); setLayout(l); setUseCustom(true);
+    st.current = initial(difficulty, l); keys.current = { l: false, r: false }; setPhase("play");
+  }
 
-  function start() { if (phase === "play" || phase === "paused" || phase === "garage" || phase === "leaderboard") return; restart(); }
-  function restart() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setPhase("play"); }
+  function start() { if (phase === "play" || phase === "paused" || phase === "garage" || phase === "leaderboard" || phase === "editor" || phase === "coach") return; restart(); }
+  function restart() { st.current = initial(difficulty, useCustom && layout ? layout : undefined); keys.current = { l: false, r: false }; setPhase("play"); }
   function openMenu() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setFinal(0); setPhase("select"); }
   function selectDifficulty(id: Difficulty) { setDifficulty(id); if (phase === "select") st.current = initial(id); }
   function openGarage() { keys.current = { l: false, r: false }; setPhase("garage"); }
@@ -164,18 +181,20 @@ function Game() {
           const sc = score(s); setFinal(sc); setPhase("over");
           const b = Math.max(sc, Number(localStorage.getItem("racer-best") || 0));
           localStorage.setItem("racer-best", String(b)); setBest(b);
-          const saved = parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY));
-          const updated = recordScore(saved, trackId, s.difficulty, sc);
-          localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(updated)); setLeaderboard(updated);
+          if (!s.layout) {
+            const saved = parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY));
+            const updated = recordScore(saved, trackId, s.difficulty, sc);
+            localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(updated)); setLeaderboard(updated);
+          }
         }
       }
       const c = ref.current?.getContext("2d");
-      if (c) drawScene(c, s, trackId, carColor, carDesign);
+      if (c) drawScene(c, s, drawTrack, carColor, carDesign);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [phase, trackId, carColor, carDesign]);
+  }, [phase, trackId, drawTrack, carColor, carDesign]);
 
   const hold = (k: "l" | "r", v: boolean) => () => { keys.current[k] = v; };
 
@@ -197,13 +216,13 @@ function Game() {
               <div role="group" aria-label="Track" className="grid gap-2">
                 {TRACK_IDS.map((id) => {
                   const Icon = TRACK_ICONS[id];
-                  const selected = trackId === id;
+                  const selected = !useCustom && trackId === id;
                   return (
                     <button
                       key={id}
                       type="button"
                       aria-pressed={selected}
-                      onClick={() => setTrackId(id)}
+                      onClick={() => { setTrackId(id); setUseCustom(false); }}
                       className={`flex items-center gap-3 rounded-lg border-2 p-2 text-left ${selected ? "border-game-accent bg-game-accent/10" : "border-game-foreground/15 bg-game-foreground/5"}`}
                     >
                       <TrackSwatch trackId={id} />
@@ -215,6 +234,18 @@ function Game() {
                     </button>
                   );
                 })}
+                {layout && (
+                  <button type="button" aria-pressed={useCustom} onClick={() => setUseCustom(true)}
+                    className={`flex items-center gap-3 rounded-lg border-2 p-2 text-left ${useCustom ? "border-game-accent bg-game-accent/10" : "border-game-foreground/15 bg-game-foreground/5"}`}>
+                    <TrackSwatch trackId={layout.theme} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold">{layout.name}</span>
+                      <span className="block text-[11px] text-game-muted">Your design · {layout.lanes} lanes · {layout.obstacles.length} obstacles</span>
+                    </span>
+                    <PenTool className={`size-5 shrink-0 ${useCustom ? "text-game-accent" : "text-game-muted"}`} />
+                  </button>
+                )}
+                <button type="button" onClick={() => setPhase("editor")} className="flex items-center justify-center gap-2 rounded-lg border-2 border-dashed border-game-foreground/25 p-2 text-sm font-bold"><PenTool className="size-4" />{layout ? "Edit my track" : "Design your own track"}</button>
               </div>
               <fieldset>
                 <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-game-muted">Difficulty</legend>
@@ -331,7 +362,7 @@ function Game() {
         {phase === "paused" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-game-background/85 p-6 text-center">
             <p className="text-2xl font-bold">PAUSED</p>
-            <p className="text-sm text-game-muted">{TRACKS[trackId].name} · {DIFFICULTIES[difficulty].label}</p>
+            <p className="text-sm text-game-muted">{trackName} · {DIFFICULTIES[difficulty].label}</p>
             <p className="text-sm text-game-muted">Score: {score(st.current)}</p>
             <button onClick={togglePause} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Resume</button>
             <button onClick={restart} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><RotateCcw className="size-4" />Restart</button>
@@ -342,9 +373,9 @@ function Game() {
         {phase === "over" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-game-background/85 p-6 text-center">
             <p className="text-2xl font-bold">CRASH!</p>
-            <p className="text-sm text-game-muted">{TRACKS[trackId].name} · {DIFFICULTIES[difficulty].label}</p>
+            <p className="text-sm text-game-muted">{trackName} · {DIFFICULTIES[difficulty].label}</p>
             <p>Score: {final}</p>
-            <p className="text-sm text-game-muted">Track best: {bestFor(leaderboard, trackId, difficulty)}</p>
+            {!useCustom && <p className="text-sm text-game-muted">Track best: {bestFor(leaderboard, trackId, difficulty)}</p>}
             <p className="text-sm text-game-muted">Overall best: {best}</p>
             <button onClick={start} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><RotateCcw className="size-4" />Race again</button>
             <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><MapIcon className="size-4" />Change track</button>
@@ -352,6 +383,7 @@ function Game() {
             <button onClick={() => setPhase("coach")} className="flex w-44 items-center justify-center gap-2 rounded bg-game-foreground/10 px-6 py-3 text-sm font-bold"><Sparkles className="size-4" />AI driving tips</button>
           </div>
         )}
+        {phase === "editor" && <TrackEditor initial={layout ?? DEFAULT_LAYOUT} onSave={saveLayout} onCancel={() => setPhase("select")} />}
         {phase === "coach" && <RunCoach track={trackId} difficulty={difficulty} score={final} trackBest={bestFor(leaderboard, trackId, difficulty)} onBack={() => setPhase("over")} />}
       </div>
       <div className="flex w-full max-w-[400px] gap-3 md:hidden">
