@@ -34,3 +34,6 @@ use the editor.
 
 ## Documentation media
 - Keep README screenshots and recordings as hosted asset pointers in docs/media, and use absolute asset links in README.md so repository viewers can open them without bundling binary media.
+
+## AI coach
+- AI driving tips call the AI Gateway only from src/lib/coach.server.ts via the getDrivingTips server function; keeps the key server-side.
