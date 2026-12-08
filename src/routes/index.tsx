@@ -7,7 +7,7 @@ import {
 } from "../game/racer";
 import { TrackEditor } from "../components/TrackEditor";
 import { RunCoach } from "../components/RunCoach";
-import { bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
+import { CUSTOM_TRACK, bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
 
 export const Route = createFileRoute("/")({
   ssr: false,
@@ -181,11 +181,9 @@ function Game() {
           const sc = score(s); setFinal(sc); setPhase("over");
           const b = Math.max(sc, Number(localStorage.getItem("racer-best") || 0));
           localStorage.setItem("racer-best", String(b)); setBest(b);
-          if (!s.layout) {
-            const saved = parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY));
-            const updated = recordScore(saved, trackId, s.difficulty, sc);
-            localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(updated)); setLeaderboard(updated);
-          }
+          const saved = parseLeaderboard(localStorage.getItem(LEADERBOARD_STORAGE_KEY));
+          const updated = recordScore(saved, s.layout ? CUSTOM_TRACK : trackId, s.difficulty, sc);
+          localStorage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(updated)); setLeaderboard(updated);
         }
       }
       const c = ref.current?.getContext("2d");
@@ -299,10 +297,19 @@ function Game() {
                       <th scope="row" className="p-3 text-left font-bold">{TRACKS[id].name}</th>
                       {DIFFICULTY_IDS.map((difficultyId) => {
                         const savedScore = leaderboard[scoreKey(id, difficultyId)];
-                        return <td key={difficultyId} className={`p-3 font-bold ${id === trackId && difficultyId === difficulty ? "text-game-accent" : ""}`}>{savedScore ?? "—"}</td>;
+                        return <td key={difficultyId} className={`p-3 font-bold ${!useCustom && id === trackId && difficultyId === difficulty ? "text-game-accent" : ""}`}>{savedScore ?? "—"}</td>;
                       })}
                     </tr>
                   ))}
+                  {layout && (
+                    <tr className="border-t border-game-foreground/15">
+                      <th scope="row" className="p-3 text-left font-bold"><span className="flex items-center gap-1"><PenTool className="size-3 shrink-0 text-game-accent" /><span className="truncate">{layout.name}</span></span></th>
+                      {DIFFICULTY_IDS.map((difficultyId) => {
+                        const savedScore = leaderboard[scoreKey(CUSTOM_TRACK, difficultyId)];
+                        return <td key={difficultyId} className={`p-3 font-bold ${useCustom && difficultyId === difficulty ? "text-game-accent" : ""}`}>{savedScore ?? "—"}</td>;
+                      })}
+                    </tr>
+                  )}
                 </tbody>
               </table>
               <p className="text-center text-xs text-game-muted">Overall best: {best}</p>
@@ -375,7 +382,7 @@ function Game() {
             <p className="text-2xl font-bold">CRASH!</p>
             <p className="text-sm text-game-muted">{trackName} · {DIFFICULTIES[difficulty].label}</p>
             <p>Score: {final}</p>
-            {!useCustom && <p className="text-sm text-game-muted">Track best: {bestFor(leaderboard, trackId, difficulty)}</p>}
+            <p className="text-sm text-game-muted">Track best: {bestFor(leaderboard, useCustom && layout ? CUSTOM_TRACK : trackId, difficulty)}</p>
             <p className="text-sm text-game-muted">Overall best: {best}</p>
             <button onClick={start} className="flex w-44 items-center justify-center gap-2 rounded bg-game-accent px-6 py-3 font-bold text-game-accent-foreground"><RotateCcw className="size-4" />Race again</button>
             <button onClick={openMenu} className="flex w-44 items-center justify-center gap-2 rounded border-2 border-game-accent px-6 py-3 font-bold text-game-accent"><MapIcon className="size-4" />Change track</button>

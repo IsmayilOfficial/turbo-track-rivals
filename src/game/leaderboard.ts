@@ -1,14 +1,18 @@
 import type { Difficulty, TrackId } from "./racer";
 
+/** Built-in track id, or "custom" for the player's own designed track. */
+export type BoardTrack = TrackId | "custom";
+export const CUSTOM_TRACK: BoardTrack = "custom";
+
 export type Leaderboard = Record<string, number>;
 
-export const scoreKey = (track: TrackId, difficulty: Difficulty) => `${track}:${difficulty}`;
+export const scoreKey = (track: BoardTrack, difficulty: Difficulty) => `${track}:${difficulty}`;
 
-export function bestFor(board: Leaderboard, track: TrackId, difficulty: Difficulty): number {
+export function bestFor(board: Leaderboard, track: BoardTrack, difficulty: Difficulty): number {
   return board[scoreKey(track, difficulty)] ?? 0;
 }
 
-export function recordScore(board: Leaderboard, track: TrackId, difficulty: Difficulty, value: number): Leaderboard {
+export function recordScore(board: Leaderboard, track: BoardTrack, difficulty: Difficulty, value: number): Leaderboard {
   const key = scoreKey(track, difficulty);
   const next = Math.max(0, Math.floor(value));
   return { ...board, [key]: Math.max(bestFor(board, track, difficulty), next) };

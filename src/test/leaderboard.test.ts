@@ -29,3 +29,13 @@ describe("local leaderboard", () => {
     expect(parseLeaderboard('{"city:easy":120,"city:hard":-4,"snow:easy":"bad"}')).toEqual({ "city:easy": 120 });
   });
 });
+
+import { CUSTOM_TRACK } from "../game/leaderboard";
+describe("custom track leaderboard", () => {
+  it("records custom track scores separately from built-in tracks", () => {
+    let b = recordScore({}, CUSTOM_TRACK, "hard", 300);
+    b = recordScore(b, CUSTOM_TRACK, "hard", 120);
+    expect(bestFor(b, CUSTOM_TRACK, "hard")).toBe(300);
+    expect(bestFor(b, "city", "hard")).toBe(0);
+  });
+});
