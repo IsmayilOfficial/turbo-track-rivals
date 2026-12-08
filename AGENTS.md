@@ -37,3 +37,4 @@ use the editor.
 
 ## AI coach
 - AI driving tips call the AI Gateway only from src/lib/coach.server.ts via the getDrivingTips server function; keeps the key server-side.
+- Custom track layouts (lanes, obstacles, traffic pattern) are data in racer.ts (CustomLayout, parseLayout) and saved in localStorage; custom runs are not recorded on the per-track leaderboard.
