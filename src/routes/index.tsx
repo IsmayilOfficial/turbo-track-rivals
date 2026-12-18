@@ -7,6 +7,7 @@ import {
 } from "../game/racer";
 import { TrackEditor } from "../components/TrackEditor";
 import { RunCoach } from "../components/RunCoach";
+import { Button } from "../components/ui/button";
 import { CUSTOM_TRACK, bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
 
 export const Route = createFileRoute("/")({
@@ -160,6 +161,7 @@ function Game() {
 
   useEffect(() => {
     const set = (v: boolean) => (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
       if (["ArrowLeft", "a", "A"].includes(e.key)) keys.current.l = v;
       if (["ArrowRight", "d", "D"].includes(e.key)) keys.current.r = v;
       if (v && (e.key === "Escape" || e.key === "p" || e.key === "P")) { e.preventDefault(); togglePause(); }
@@ -169,6 +171,20 @@ function Game() {
     window.addEventListener("keydown", d); window.addEventListener("keyup", u);
     return () => { window.removeEventListener("keydown", d); window.removeEventListener("keyup", u); };
   });
+
+  useEffect(() => {
+    const release = () => {
+      keys.current = { l: false, r: false };
+      setPhase((current) => current === "play" ? "paused" : current);
+    };
+    const visibility = () => { if (document.hidden) release(); };
+    window.addEventListener("blur", release);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
 
   useEffect(() => {
     let raf = 0, last = performance.now();
@@ -194,15 +210,19 @@ function Game() {
     return () => cancelAnimationFrame(raf);
   }, [phase, trackId, drawTrack, carColor, carDesign]);
 
-  const hold = (k: "l" | "r", v: boolean) => () => { keys.current[k] = v; };
+  const hold = (k: "l" | "r", v: boolean) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (v) e.currentTarget.setPointerCapture(e.pointerId);
+    keys.current[k] = v && phase === "play";
+  };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-game-background p-4 font-mono text-game-foreground">
+    <main className="mobile-racer flex min-h-screen flex-col items-center justify-center gap-4 bg-game-background p-4 font-mono text-game-foreground">
       <h1 className="text-3xl font-black tracking-widest text-game-accent">TURBO LANE</h1>
-      <div className="relative w-full max-w-[400px]">
-        <canvas ref={ref} width={W} height={H} data-scene-ready className="w-full rounded-lg border-4 border-game-accent" />
+      <div className="race-board relative w-full max-w-[400px]">
+        <canvas ref={ref} width={W} height={H} data-scene-ready className="block w-full rounded-lg border-4 border-game-accent" />
         {phase === "play" && (
-          <button onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 -translate-x-1/2 rounded bg-game-foreground/15 px-3 py-1 text-sm font-bold"><Pause className="size-4" /></button>
+          <Button variant="ghost" onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 h-11 w-11 -translate-x-1/2 rounded bg-game-background/85 text-game-foreground"><Pause className="size-4" /></Button>
         )}
         {phase === "select" && (
           <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
@@ -393,9 +413,9 @@ function Game() {
         {phase === "editor" && <TrackEditor initial={layout ?? DEFAULT_LAYOUT} onSave={saveLayout} onCancel={() => setPhase("select")} />}
         {phase === "coach" && <RunCoach track={trackId} difficulty={difficulty} score={final} trackBest={bestFor(leaderboard, trackId, difficulty)} onBack={() => setPhase("over")} />}
       </div>
-      <div className="flex w-full max-w-[400px] gap-3 md:hidden">
+      <div className="race-controls flex w-full max-w-[400px] gap-3 md:hidden">
         {(["l", "r"] as const).map((k) => (
-          <button key={k} aria-label={k === "l" ? "Steer left" : "Steer right"} onPointerDown={hold(k, true)} onPointerUp={hold(k, false)} onPointerLeave={hold(k, false)} onPointerCancel={hold(k, false)} className="flex-1 touch-none select-none rounded bg-game-foreground/10 py-5 text-2xl">{k === "l" ? "◀" : "▶"}</button>
+          <Button variant="ghost" key={k} disabled={phase !== "play"} aria-label={k === "l" ? "Steer left" : "Steer right"} onPointerDown={hold(k, true)} onPointerUp={hold(k, false)} onLostPointerCapture={hold(k, false)} onPointerCancel={hold(k, false)} onContextMenu={(e) => e.preventDefault()} className="h-16 flex-1 touch-none select-none rounded bg-game-foreground/10 text-2xl text-game-accent active:bg-game-accent active:text-game-accent-foreground">{k === "l" ? "◀" : "▶"}</Button>
         ))}
       </div>
     </main>
