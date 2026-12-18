@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFor, parseLeaderboard, recordScore } from "../game/leaderboard";
+import { CUSTOM_TRACK, bestFor, parseLeaderboard, recordScore } from "../game/leaderboard";
 
 describe("local leaderboard", () => {
   it("keeps best scores separate by track", () => {
@@ -30,12 +30,18 @@ describe("local leaderboard", () => {
   });
 });
 
-import { CUSTOM_TRACK } from "../game/leaderboard";
 describe("custom track leaderboard", () => {
   it("records custom track scores separately from built-in tracks", () => {
     let b = recordScore({}, CUSTOM_TRACK, "hard", 300);
     b = recordScore(b, CUSTOM_TRACK, "hard", 120);
     expect(bestFor(b, CUSTOM_TRACK, "hard")).toBe(300);
     expect(bestFor(b, "city", "hard")).toBe(0);
+  });
+  it("preserves custom difficulty records after saving and reloading", () => {
+    const board = recordScore(recordScore({}, CUSTOM_TRACK, "easy", 90), CUSTOM_TRACK, "hard", 310);
+    const restored = parseLeaderboard(JSON.stringify(board));
+    expect(bestFor(restored, CUSTOM_TRACK, "easy")).toBe(90);
+    expect(bestFor(restored, CUSTOM_TRACK, "hard")).toBe(310);
+    expect(bestFor(restored, CUSTOM_TRACK, "normal")).toBe(0);
   });
 });
