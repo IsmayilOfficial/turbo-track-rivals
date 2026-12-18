@@ -6,6 +6,7 @@ import {
   initial, step, score, parseLayout, DEFAULT_LAYOUT, type CustomLayout, type State, type TrackId, type Difficulty, type CarColorId, type CarDesign,
 } from "../game/racer";
 import { TrackEditor } from "../components/TrackEditor";
+import { AITrackGenerator } from "../components/AITrackGenerator";
 import { RunCoach } from "../components/RunCoach";
 import { Button } from "../components/ui/button";
 import { CUSTOM_TRACK, bestFor, parseLeaderboard, recordScore, scoreKey, type Leaderboard } from "../game/leaderboard";
@@ -135,6 +136,7 @@ function Game() {
   const [leaderboard, setLeaderboard] = useState<Leaderboard>({});
   const [layout, setLayout] = useState<CustomLayout | null>(null);
   const [useCustom, setUseCustom] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const drawTrack: TrackId = useCustom && layout ? layout.theme : trackId;
   const trackName = useCustom && layout ? layout.name : TRACKS[trackId].name;
 
@@ -148,7 +150,7 @@ function Game() {
     st.current = initial(difficulty, l); keys.current = { l: false, r: false }; setPhase("play");
   }
 
-  function start() { if (phase === "play" || phase === "paused" || phase === "garage" || phase === "leaderboard" || phase === "editor" || phase === "coach") return; restart(); }
+  function start() { if (generating || phase === "play" || phase === "paused" || phase === "garage" || phase === "leaderboard" || phase === "editor" || phase === "coach") return; restart(); }
   function restart() { st.current = initial(difficulty, useCustom && layout ? layout : undefined); keys.current = { l: false, r: false }; setPhase("play"); }
   function openMenu() { st.current = initial(difficulty); keys.current = { l: false, r: false }; setFinal(0); setPhase("select"); }
   function selectDifficulty(id: Difficulty) { setDifficulty(id); if (phase === "select") st.current = initial(id); }
@@ -225,7 +227,7 @@ function Game() {
           <Button variant="ghost" onClick={togglePause} aria-label="Pause" className="absolute left-1/2 top-1.5 h-11 w-11 -translate-x-1/2 rounded bg-game-background/85 text-game-foreground"><Pause className="size-4" /></Button>
         )}
         {phase === "select" && (
-          <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
+          <div inert={generating} className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-5">
             <div className="flex min-h-full flex-col justify-center gap-4">
               <div className="text-center">
                 <p className="text-xs font-bold tracking-[0.25em] text-game-accent">RACE SETUP</p>
@@ -283,6 +285,7 @@ function Game() {
                 <p className="mt-2 text-center text-[11px] text-game-muted">{DIFFICULTIES[difficulty].description}</p>
               </fieldset>
               <button onClick={start} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground"><Play className="size-4" />Start race</button>
+              <AITrackGenerator difficulty={difficulty} onPlay={saveLayout} onBusy={setGenerating} />
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={openGarage} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-3 py-2 text-sm font-bold text-game-accent"><CarFront className="size-4" />Garage</button>
                 <button onClick={openLeaderboard} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-3 py-2 text-sm font-bold text-game-accent"><Trophy className="size-4" />Leaderboard</button>
@@ -412,6 +415,7 @@ function Game() {
         )}
         {phase === "editor" && <TrackEditor initial={layout ?? DEFAULT_LAYOUT} onSave={saveLayout} onCancel={() => setPhase("select")} />}
         {phase === "coach" && <RunCoach track={trackId} difficulty={difficulty} score={final} trackBest={bestFor(leaderboard, trackId, difficulty)} onBack={() => setPhase("over")} />}
+        {generating && <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-lg bg-game-background/95 p-5 text-center"><Sparkles className="size-8 text-game-accent motion-safe:animate-pulse" /><p className="font-bold">Designing your track…</p><p className="text-xs text-game-muted">Choosing lanes, traffic and cones</p></div>}
       </div>
       <div className="race-controls flex w-full max-w-[400px] gap-3 md:hidden">
         {(["l", "r"] as const).map((k) => (

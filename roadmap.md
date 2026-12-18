@@ -7,3 +7,8 @@
 - [x] Add a clear License section stating what visitors may and may not do.
 - [x] Add concise contribution guidelines: bug reports, suggestions, and code changes.
 - [x] Verify section anchors and commit the documentation changes.
+
+# AI track generator
+- [x] Generate and validate random named layouts with lanes, traffic and cones.
+- [x] Add a generation button that saves and starts the new track.
+- [ ] Verify a real AI-generated race and local leaderboard persistence.
