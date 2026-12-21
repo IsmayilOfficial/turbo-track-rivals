@@ -11,4 +11,4 @@
 # AI track generator
 - [x] Generate and validate random named layouts with lanes, traffic and cones.
 - [x] Add a generation button that saves and starts the new track.
-- [ ] Verify a real AI-generated race and local leaderboard persistence.
+- [x] Verify a real AI-generated race and local leaderboard persistence.
