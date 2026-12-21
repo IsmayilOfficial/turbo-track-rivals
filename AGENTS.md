@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Game
-- Game rules live in src/game/racer.ts (pure TS, no React) and are drawn on a canvas in src/routes/index.tsx; keeps logic testable.
+- Game rules live in src/game/racer.ts (pure TS, no React) and are drawn by src/game/renderer.ts on the route canvas; keeps logic testable.
 - Touch layouts size the road against dynamic viewport height and safe areas; captured steering pointers release on cancellation, and inactive windows pause the race to prevent stuck input.
 
 ## Documentation media
@@ -40,3 +40,5 @@ use the editor.
 - AI driving tips call the AI Gateway only from src/lib/coach.server.ts via the getDrivingTips server function; keeps the key server-side.
 - Custom track layouts (lanes, obstacles, traffic pattern) are data in racer.ts (CustomLayout, parseLayout) and saved in localStorage; custom runs record on the leaderboard under the "custom" track key, shared across edits of the one saved layout.
 - AI track generation uses server-side Gateway structured output validated by generated-track.ts before saving and playing; prevents invalid lanes, duplicate cones, or fully blocked obstacle rows.
+
+- Canvas rendering reads semantic paint tokens from global CSS; keep visual changes in the renderer, separate from collision and scoring rules.

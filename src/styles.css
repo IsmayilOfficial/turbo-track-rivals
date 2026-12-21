@@ -70,6 +70,9 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-game-cone: var(--paint-cone);
+  --color-game-surface: var(--game-surface);
+  --color-game-border: var(--game-border);
   --color-game-background: var(--game-background);
   --color-game-foreground: var(--game-foreground);
   --color-game-muted: var(--game-muted);
@@ -111,11 +114,11 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
-  --game-background: oklch(0.16 0.02 265);
+  --game-background: oklch(0.16 0.002 250);
   --game-foreground: oklch(0.98 0 0);
-  --game-muted: oklch(0.75 0.02 265);
-  --game-accent: oklch(0.82 0.16 85);
-  --game-accent-foreground: oklch(0.16 0.02 265);
+  --game-muted: oklch(0.7 0.008 250);
+  --game-accent: oklch(0.86 0.18 95);
+  --game-accent-foreground: oklch(0.16 0.002 250);
 }
 
 .dark {
@@ -152,11 +155,11 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
-  --game-background: oklch(0.16 0.02 265);
+  --game-background: oklch(0.16 0.002 250);
   --game-foreground: oklch(0.98 0 0);
-  --game-muted: oklch(0.75 0.02 265);
-  --game-accent: oklch(0.82 0.16 85);
-  --game-accent-foreground: oklch(0.16 0.02 265);
+  --game-muted: oklch(0.7 0.008 250);
+  --game-accent: oklch(0.86 0.18 95);
+  --game-accent-foreground: oklch(0.16 0.002 250);
 }
 
 @layer base {
@@ -170,16 +173,110 @@
   }
 }
 
+:root, .dark {
+  --game-surface: oklch(0.205 0.003 250);
+  --game-border: oklch(0.32 0.004 250);
+  --paint-shadow: oklch(0 0 0 / 65%);
+  --paint-rubber: oklch(0.12 0.003 250);
+  --paint-shade: oklch(0 0 0 / 25%);
+  --paint-shine: oklch(1 0 0 / 35%);
+  --paint-clear: oklch(1 0 0 / 0%);
+  --paint-white: oklch(0.95 0.008 95);
+  --paint-red: oklch(0.58 0.22 27);
+  --paint-glass: oklch(0.19 0.025 240);
+  --paint-glass-light: oklch(0.55 0.055 230);
+  --paint-tree: oklch(0.35 0.06 150);
+  --paint-aggregate: oklch(1 0 0 / 7%);
+  --paint-rail: oklch(0.7 0.008 250);
+  --paint-cone: oklch(0.72 0.19 45);
+  --paint-hud: oklch(0.12 0.003 250 / 92%);
+  --track-city-ground: oklch(0.25 0.025 245);
+  --track-city-road: oklch(0.35 0.01 250);
+  --track-desert-ground: oklch(0.65 0.1 70);
+  --track-desert-road: oklch(0.32 0.01 60);
+  --track-snow-ground: oklch(0.85 0.025 230);
+  --track-snow-road: oklch(0.4 0.02 245);
+}
+.mobile-racer { gap: 0; padding: 0 28px; color-scheme: dark; }
+.mobile-racer, .mobile-racer * { letter-spacing: 0; }
+.pitlane-header { width: 100%; max-width: 1200px; display: flex; align-items: center; justify-content: space-between; padding: 25px 0; border-bottom: 1px solid var(--game-border); }
+.brand { display: flex; gap: 12px; align-items: center; }
+.brand-mark { width: 38px; height: 38px; color: var(--game-accent); transform: skew(-8deg); }
+.brand h1 { font-size: 26px; font-weight: 900; font-style: italic; line-height: 1; }
+.brand h1 span { color: var(--game-accent); }
+.brand p { font-size: 9px; margin-top: 6px; color: var(--game-muted); }
+.header-record { display: flex; align-items: center; gap: 10px; }
+.header-record span { font-size: 9px; color: var(--game-muted); }
+.header-record strong { display: block; font: 700 18px monospace; color: var(--game-foreground); margin-top: 3px; }
+.race-stage { display: grid; grid-template-columns: 220px 400px 220px; align-items: center; justify-content: center; gap: 46px; flex: 1; padding: 32px 0; width: 100%; }
+.race-board { border: 1px solid var(--game-border); border-radius: 6px; overflow: hidden; box-shadow: 0 20px 60px var(--paint-shadow); }
+.race-canvas { border-radius: 5px; }
+.race-board > div { overscroll-behavior: contain; }
+.race-board > div:not(.race-controls) { border-radius: 5px; }
+.race-board[data-phase="select"] > div { background: var(--game-surface); padding: 22px; }
+.race-board[data-phase="select"] > div > div { gap: 14px; }
+.section-label { color: var(--game-muted); font-size: 10px; font-weight: 600; text-align: left; }
+.setup-title { font-size: 25px; line-height: 1.25; font-weight: 800; text-align: left; margin-top: 7px; }
+.mobile-racer button { white-space: normal; cursor: pointer; border-radius: 4px; height: auto; transition: background-color .15s, border-color .15s; }
+.mobile-racer button:focus-visible { outline: 2px solid var(--game-accent); outline-offset: 2px; }
+.mobile-racer button:hover { background-color: color-mix(in oklab, var(--game-foreground) 8%, var(--game-surface)); color: var(--game-foreground); }
+.mobile-racer button[aria-pressed="true"] { border-color: var(--game-accent); }
+.track-list > button { min-height: 68px; border-width: 1px; padding: 9px; justify-content: flex-start; }
+.track-list > button[aria-pressed="true"] { background: color-mix(in oklab, var(--game-accent) 7%, var(--game-surface)); }
+.track-list > button:last-child:not([aria-pressed]) { min-height: 36px; justify-content: center; font-size: 12px; }
+.track-swatch { width: 58px; height: 46px; display: block; position: relative; flex-shrink: 0; border-radius: 3px; overflow: hidden; background: var(--track-ground); }
+.track-swatch[data-track="city"] { --track-ground: var(--track-city-ground); --track-road: var(--track-city-road); }
+.track-swatch[data-track="desert"] { --track-ground: var(--track-desert-ground); --track-road: var(--track-desert-road); }
+.track-swatch[data-track="snow"] { --track-ground: var(--track-snow-ground); --track-road: var(--track-snow-road); }
+.swatch-road { position: absolute; inset: 0 12px; background: var(--track-road); border-left: 2px solid var(--paint-red); border-right: 2px solid var(--paint-white); transform: skew(-12deg); }
+.swatch-line { position: absolute; height: 100%; width: 2px; left: 28px; background: repeating-linear-gradient(to bottom, var(--paint-white) 0 6px, transparent 6px 11px); transform: skew(-12deg); }
+.mobile-racer .start-race { min-height: 46px; font-weight: 800; font-size: 15px; box-shadow: 0 3px 0 color-mix(in oklab, var(--game-accent) 70%, var(--game-background)); }
+.mobile-racer .start-race:hover { background: var(--game-accent); color: var(--game-accent-foreground); }
+.pitlane-side { align-self: center; }
+.pitlane-side h2 { font-size: 27px; font-weight: 750; margin-top: 14px; line-height: 1.15; }
+.pitlane-side canvas { width: 180px; height: 180px; margin: 24px auto 16px; background: repeating-linear-gradient(135deg, var(--game-surface) 0 1px, transparent 1px 9px); border-bottom: 1px solid var(--game-border); }
+.machine-name { font-size: 11px; text-align: center; color: var(--game-muted); }
+.mobile-racer .side-action { width: 100%; display: flex; justify-content: space-between; border-top: 1px solid var(--game-border); border-bottom: 1px solid var(--game-border); padding: 16px 0; margin-top: 24px; border-radius: 0; font-size: 12px; }
+.side-record { margin-top: 28px; display: flex; gap: 15px; align-items: center; }
+.side-record > svg { color: var(--game-accent); width: 22px; }
+.side-record span { color: var(--game-muted); font-size: 9px; }
+.side-record strong { display: block; font: 700 30px monospace; }
+.session-icon { width: 48px; height: 48px; color: var(--game-accent); margin-top: 28px; }
+.session-side dl { margin-top: 28px; }
+.session-side dl > div { display: flex; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--game-border); align-items: center; }
+.session-side dt { color: var(--game-muted); font-size: 9px; }
+.session-side dd { font: 600 13px monospace; }
+.pitlane-footer { width: 100%; max-width: 1200px; border-top: 1px solid var(--game-border); padding: 16px 0; display: flex; justify-content: space-between; font-size: 9px; color: var(--game-muted); }
+.status-dot { display: inline-block; width: 5px; height: 5px; margin-right: 7px; border-radius: 50%; background: var(--game-accent); }
+.mobile-racer .race-controls button { height: 56px; border: 1px solid var(--game-border); background: var(--game-surface); }
+@media (max-width: 1050px) { .race-stage { grid-template-columns: 180px 400px; gap: 36px; } .session-side { display: none; } }
 @media (max-width: 767px), (pointer: coarse) {
-  .mobile-racer {
-    min-height: 100dvh;
-    gap: 8px;
-    padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom));
-  }
-  .mobile-racer h1 { font-size: 24px; line-height: 32px; letter-spacing: 0; }
-  .race-board {
-    width: min(100%, 400px, calc((100dvh - 140px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.625));
-  }
-  .race-controls { display: flex; }
-  .race-board > div { overscroll-behavior: contain; }
+  .mobile-racer { min-height: 100dvh; padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom)); }
+  .pitlane-header { padding: 5px 0 12px; flex-shrink: 0; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 26px; height: 26px; }
+  .brand h1 { font-size: 20px; line-height: 24px; }
+  .brand p { font-size: 7px; margin-top: 0; }
+  .header-record strong { font-size: 15px; }
+  .header-record span { font-size: 7px; }
+  .pitlane-side { display: none; }
+  .race-stage { display: flex; padding: 10px 0; flex: none; }
+  .race-board { width: min(100%, 400px, calc((100dvh - 160px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.625)); }
+  .race-board[data-phase="select"] > div { padding: 16px; }
+  .race-board[data-phase="select"] > div > div { gap: 11px; justify-content: flex-start; }
+  .setup-title { font-size: 22px; }
+  .track-list > button { min-height: 61px; }
+  .track-swatch { width: 48px; height: 40px; }
+  .swatch-line { left: 23px; }
+  .track-list > button:last-child:not([aria-pressed]) { min-height: 34px; }
+  .race-controls { display: flex; gap: 10px; }
+  .pitlane-footer { margin-top: 10px; padding: 9px 0 0; }
+}
+
+.race-board[data-phase="select"] .race-canvas { position: absolute; inset: 0; height: 100%; }
+.race-board[data-phase="select"] > div { position: relative; }
+@media (max-width: 767px), (pointer: coarse) {
+  .race-board[data-phase="select"] { width: min(100%, 400px); }
+  .race-board[data-phase="select"] > div > div { gap: 9px; }
+  .race-controls svg { width: 24px; height: 24px; }
 }

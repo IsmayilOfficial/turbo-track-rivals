@@ -12,3 +12,7 @@
 - [x] Generate and validate random named layouts with lanes, traffic and cones.
 - [x] Add a generation button that saves and starts the new track.
 - [x] Verify a real AI-generated race and local leaderboard persistence.
+
+# Realistic racing UI
+- [x] Add a motorsport dashboard and detailed car and road rendering.
+- [ ] Verify racing and menu controls on mobile and desktop.

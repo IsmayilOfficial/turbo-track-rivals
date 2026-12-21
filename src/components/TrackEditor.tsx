@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { ArrowLeft, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
@@ -24,7 +25,7 @@ export function TrackEditor({ initial, onSave, onCancel }: Props) {
     <div className="absolute inset-0 overflow-y-auto rounded-lg bg-game-background/95 p-4">
       <div className="flex flex-col gap-3">
         <div className="text-center">
-          <p className="text-xs font-bold tracking-[0.25em] text-game-accent">TRACK EDITOR</p>
+          <p className="text-xs font-bold tracking-normal text-game-accent">TRACK EDITOR</p>
           <h2 className="text-xl font-bold">Design your road</h2>
         </div>
         <label className="text-xs font-bold">Track name
@@ -33,19 +34,19 @@ export function TrackEditor({ initial, onSave, onCancel }: Props) {
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Scenery</legend>
           <div className="grid grid-cols-3 gap-1.5">
-            {(Object.keys(TRACKS) as TrackId[]).map((id) => <button key={id} type="button" aria-pressed={l.theme === id} onClick={() => set({ theme: id })} className={chip(l.theme === id)}>{TRACKS[id].name}</button>)}
+            {(Object.keys(TRACKS) as TrackId[]).map((id) => <Button variant="ghost" key={id} type="button" aria-pressed={l.theme === id} onClick={() => set({ theme: id })} className={chip(l.theme === id)}>{TRACKS[id].name}</Button>)}
           </div>
         </fieldset>
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Lanes</legend>
           <div className="grid grid-cols-4 gap-1.5">
-            {Array.from({ length: MAX_LANES - MIN_LANES + 1 }, (_, i) => i + MIN_LANES).map((n) => <button key={n} type="button" aria-pressed={l.lanes === n} onClick={() => setLanes(n)} className={chip(l.lanes === n)}>{n}</button>)}
+            {Array.from({ length: MAX_LANES - MIN_LANES + 1 }, (_, i) => i + MIN_LANES).map((n) => <Button variant="ghost" key={n} type="button" aria-pressed={l.lanes === n} onClick={() => setLanes(n)} className={chip(l.lanes === n)}>{n}</Button>)}
           </div>
         </fieldset>
         <fieldset>
           <legend className="mb-1 text-xs font-bold">Traffic pattern</legend>
           <div className="grid grid-cols-3 gap-1.5">
-            {(Object.keys(TRAFFIC_PATTERNS) as TrafficPattern[]).map((id) => <button key={id} type="button" aria-pressed={l.pattern === id} onClick={() => set({ pattern: id })} className={chip(l.pattern === id)}>{TRAFFIC_PATTERNS[id].name}</button>)}
+            {(Object.keys(TRAFFIC_PATTERNS) as TrafficPattern[]).map((id) => <Button variant="ghost" key={id} type="button" aria-pressed={l.pattern === id} onClick={() => set({ pattern: id })} className={chip(l.pattern === id)}>{TRAFFIC_PATTERNS[id].name}</Button>)}
           </div>
           <p className="mt-1 text-center text-[11px] text-game-muted">{TRAFFIC_PATTERNS[l.pattern].description}</p>
         </fieldset>
@@ -58,19 +59,19 @@ export function TrackEditor({ initial, onSave, onCancel }: Props) {
         <div>
           <div className="mb-1 flex items-center justify-between text-xs font-bold">
             <span>Obstacles ({l.obstacles.length}) — tap to place cones</span>
-            <button type="button" onClick={() => set({ obstacles: [] })} className="flex items-center gap-1 text-game-muted"><Trash2 className="size-3" />Clear</button>
+            <Button variant="ghost" type="button" onClick={() => set({ obstacles: [] })} className="flex items-center gap-1 text-game-muted"><Trash2 className="size-3" />Clear</Button>
           </div>
           <div role="grid" aria-label="Obstacle layout" className="grid gap-1 rounded p-1.5" style={{ backgroundColor: TRACKS[l.theme].road, gridTemplateColumns: `repeat(${l.lanes}, minmax(0, 1fr))` }}>
             {rows.map((r) => Array.from({ length: l.lanes }, (_, lane) => (
-              <button key={`${r}-${lane}`} type="button" aria-pressed={has(lane, r)} aria-label={`Lane ${lane + 1}, ${r * ROW} m`} onClick={() => toggle(lane, r)}
-                className={`h-6 rounded text-xs ${has(lane, r) ? "bg-orange-500" : "bg-game-foreground/10"} ${blockedRow[r] ? "ring-2 ring-destructive" : ""}`}>{has(lane, r) ? "▲" : ""}</button>
+              <Button variant="ghost" key={`${r}-${lane}`} type="button" aria-pressed={has(lane, r)} aria-label={`Lane ${lane + 1}, ${r * ROW} m`} onClick={() => toggle(lane, r)}
+                className={`h-6 rounded text-xs ${has(lane, r) ? "bg-game-cone" : "bg-game-foreground/10"} ${blockedRow[r] ? "ring-2 ring-destructive" : ""}`}>{has(lane, r) ? "▲" : ""}</Button>
             )))}
           </div>
           <p className="mt-1 text-center text-[11px] text-game-muted">Bottom row is the start · layout repeats every {LAYOUT_LENGTH} points</p>
           {bad && <p role="alert" className="text-center text-xs text-destructive">Leave at least one open lane in every row.</p>}
         </div>
-        <button type="button" disabled={bad} onClick={() => onSave({ ...l, name: l.name.trim() || DEFAULT_LAYOUT.name })} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground disabled:opacity-50"><Play className="size-4" />Save &amp; play</button>
-        <button type="button" onClick={onCancel} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-2 text-sm font-bold text-game-accent"><ArrowLeft className="size-4" />Back</button>
+        <Button variant="ghost" type="button" disabled={bad} onClick={() => onSave({ ...l, name: l.name.trim() || DEFAULT_LAYOUT.name })} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-3 font-bold text-game-accent-foreground disabled:opacity-50"><Play className="size-4" />Save &amp; play</Button>
+        <Button variant="ghost" type="button" onClick={onCancel} className="flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-2 text-sm font-bold text-game-accent"><ArrowLeft className="size-4" />Back</Button>
       </div>
     </div>
   );

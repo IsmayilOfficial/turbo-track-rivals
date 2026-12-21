@@ -1,3 +1,4 @@
+import { Button } from "./ui/button";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Sparkles } from "lucide-react";
@@ -41,13 +42,13 @@ export function RunCoach(p: Props) {
         <label className="text-xs font-bold">What happened? (optional)
           <textarea className={field} rows={2} maxLength={500} value={notes} placeholder="e.g. crashed switching lanes late" onChange={(e) => setNotes(e.target.value)} />
         </label>
-        <button disabled={m.isPending} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-2.5 font-bold text-game-accent-foreground disabled:opacity-60">
+        <Button variant="ghost" disabled={m.isPending} className="flex items-center justify-center gap-2 rounded bg-game-accent px-4 py-2.5 font-bold text-game-accent-foreground disabled:opacity-60">
           <Sparkles className="size-4" />{m.isPending ? "Coach is thinking…" : "Get driving tips"}
-        </button>
+        </Button>
       </form>
       {m.data?.tips && <div role="region" aria-label="Driving tips" className="whitespace-pre-line rounded bg-game-foreground/10 p-3 text-sm">{m.data.tips}</div>}
       {(m.data?.error || m.isError) && <p role="alert" className="text-sm text-destructive">{m.data?.error ?? "Something went wrong. Please try again."}</p>}
-      <button onClick={p.onBack} className="mt-auto flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-2 text-sm font-bold text-game-accent"><ArrowLeft className="size-4" />Back</button>
+      <Button variant="ghost" onClick={p.onBack} className="mt-auto flex items-center justify-center gap-2 rounded border-2 border-game-accent px-4 py-2 text-sm font-bold text-game-accent"><ArrowLeft className="size-4" />Back</Button>
     </div>
   );
 }
